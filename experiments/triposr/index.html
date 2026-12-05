@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TripoSR full-3D test</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #1b140f; color: #f3e7d3; font: 14px system-ui, sans-serif; overflow: hidden; }
+      #app { position: fixed; inset: 0; }
+      #bar { position: fixed; left: 12px; right: 12px; top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+      #bar > * { pointer-events: auto; }
+      #status { opacity: 0.9; text-shadow: 0 1px 2px #000; }
+      button, input[type=file] { color: #f3e7d3; background: rgba(30,22,16,0.8); border: 1px solid rgba(243,231,211,0.35); border-radius: 18px; padding: 8px 14px; font: inherit; }
+      canvas { display: block; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="bar">
+      <input id="file" type="file" accept="image/jpeg,image/png,image/webp" />
+      <select id="res">
+        <option value="96">grid 96</option>
+        <option value="128" selected>grid 128</option>
+        <option value="160">grid 160</option>
+      </select>
+      <span id="status">Choose a photo of one subject (cut out first).</span>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

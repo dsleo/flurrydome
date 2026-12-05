@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Photo Snow Globe</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <div class="vignette"></div>
+    <div id="hint" class="hint"></div>
+    <div id="status" class="status" aria-live="polite"></div>
+    <div id="ui">
+      <button id="choose" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg></button>
+      <button id="scene" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 19.5l6.5-10 4 6 2.5-3.5 6 7.5z"/><path d="M16.5 4.5l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8z"/></svg></button>
+      <button id="shake" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9a4 4 0 0 0 0 6M17 9a4 4 0 0 1 0 6M4 6.5a8 8 0 0 0 0 11M20 6.5a8 8 0 0 1 0 11"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg></button>
+      <button id="record" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none"/></svg></button>
+    </div>
+    <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

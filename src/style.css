@@ -1,0 +1,127 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: radial-gradient(ellipse at 50% 38%, #1d4a33 0%, #0f2a1d 42%, #050f0a 100%);
+  overflow: hidden;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  color: #f3e7d3;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+#app canvas {
+  display: block;
+}
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.6) 100%);
+}
+
+.hint {
+  position: fixed;
+  top: 14px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 14px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+#ui {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 12px;
+}
+
+#ui button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.status {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  top: 40px;
+  text-align: center;
+  font-size: 14px;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.fps {
+  position: fixed;
+  right: 10px;
+  bottom: 10px;
+  font: 12px ui-monospace, monospace;
+  background: rgba(0, 0, 0, 0.5);
+  padding: 2px 6px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .hint {
+    display: none;
+  }
+}
+
+#ui button {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(243, 231, 211, 0.35);
+  border-radius: 50%;
+  background: rgba(30, 22, 16, 0.75);
+  color: #f3e7d3;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+#ui button svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#ui button.busy {
+  background: #b3261e;
+  border-color: #ffb4a8;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% { opacity: 0.6; }
+}
+
+/* Touch: no text selection, callout or bounce while dragging the globe. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+#ui button:active {
+  background: rgba(70, 50, 36, 0.9);
+}
