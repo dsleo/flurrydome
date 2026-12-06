@@ -556,7 +556,7 @@ function record(): void {
   rec.onstop = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(chunks, { type: mime }));
-    a.download = `snow-globe.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
+    a.download = `flurrydome.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     recording = false;

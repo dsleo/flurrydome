@@ -1,4 +1,4 @@
-# Photo Snow Globe
+# Flurrydome
 
 A browser-only prototype. Drop in a photo and get an interactive snow globe with it inside. Nothing is uploaded: the photo stays in the browser, and the only network traffic is the one-time model download from Hugging Face.
 
