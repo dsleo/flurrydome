@@ -32,6 +32,7 @@ Christmas first pass: evergreen background, green lacquered pedestal, and a stri
 - **Shake**: a button, a quick drag, or a jolt of the phone (iOS asks for motion permission on the first Shake tap).
 - **Record**: saves a 6-second clip as MP4 where the browser supports it, otherwise WebM.
 - Drag to tilt, limited to 25° each way. A flick keeps the globe gliding for a moment.
+- On a phone, tilting it tilts the globe too. Tap **Shake** once first: that also asks for motion and orientation access on iPhone. The phone's pose when you tap is treated as level.
 - On Android, shakes and button taps give a short vibration where the browser supports it.
 
 ## Deploy to GitHub Pages

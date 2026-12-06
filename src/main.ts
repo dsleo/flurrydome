@@ -478,33 +478,61 @@ function applyMode(): void {
 // ---- Device motion (phones): shake the globe when the phone is jolted ----
 let motionOn = false;
 let lastShakeAt = 0;
+// Tilt from the phone's pose: the first reading is taken as level, and the globe follows the change.
+let orBeta: number | null = null;
+let orGamma: number | null = null;
+let orX = 0; // target tilt from the phone, radians
+let orY = 0;
+let oriX = 0; // smoothed copy, so sensor jitter doesn't shake the globe
+let oriY = 0;
+function angleDiff(a: number, b: number): number {
+  return ((a - b + 540) % 360) - 180;
+}
+async function askPermission(name: 'DeviceMotionEvent' | 'DeviceOrientationEvent'): Promise<boolean> {
+  const D = (window as any)[name];
+  if (!D || typeof D.requestPermission !== 'function') return true;
+  try {
+    // iOS: must be called from a tap, which the Shake button provides.
+    return (await D.requestPermission()) === 'granted';
+  } catch {
+    return false;
+  }
+}
 async function enableMotion(): Promise<void> {
   if (motionOn) return;
   motionOn = true;
-  const D = (window as any).DeviceMotionEvent;
-  if (D && typeof D.requestPermission === 'function') {
-    try {
-      // iOS: must be called from a tap, which the Shake button provides.
-      if ((await D.requestPermission()) !== 'granted') {
-        motionOn = false;
-        return;
-      }
-    } catch {
-      motionOn = false;
-      return;
-    }
+  // Both requests start in the same tap, so iOS shows one prompt for motion and orientation.
+  const [motion, orientation] = await Promise.all([
+    askPermission('DeviceMotionEvent'),
+    askPermission('DeviceOrientationEvent'),
+  ]);
+  if (!motion && !orientation) {
+    motionOn = false;
+    return;
   }
-  window.addEventListener('devicemotion', (e) => {
-    const a = e.accelerationIncludingGravity;
-    if (!a) return;
-    const g = Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0);
-    const now = performance.now();
-    if (Math.abs(g - 9.81) > 12 && now - lastShakeAt > 800) {
-      lastShakeAt = now;
-      buzz(25);
-      snow.shake(1.6);
-    }
-  });
+  if (motion) {
+    window.addEventListener('devicemotion', (e) => {
+      const a = e.accelerationIncludingGravity;
+      if (!a) return;
+      const g = Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0);
+      const now = performance.now();
+      if (Math.abs(g - 9.81) > 12 && now - lastShakeAt > 800) {
+        lastShakeAt = now;
+        buzz(25);
+        snow.shake(1.6);
+      }
+    });
+  }
+  if (orientation) {
+    window.addEventListener('deviceorientation', (e) => {
+      if (e.beta == null || e.gamma == null) return;
+      orBeta ??= e.beta;
+      orGamma ??= e.gamma;
+      // Up to 45 degrees of phone tilt maps to about 22 degrees of globe tilt, within MAX_TILT.
+      orX = THREE.MathUtils.degToRad(clamp(angleDiff(e.beta, orBeta), -45, 45) * 0.5);
+      orY = THREE.MathUtils.degToRad(clamp(angleDiff(e.gamma, orGamma), -45, 45) * 0.5);
+    });
+  }
 }
 
 // ---- Record a 6-second clip ----
@@ -598,10 +626,12 @@ function frame(): void {
   // Ease toward the target tilt, then add a slow idle sway, always within the limit.
   curX += (tiltX - curX) * Math.min(1, dt * 10);
   curY += (tiltY - curY) * Math.min(1, dt * 10);
+  oriX += (orX - oriX) * Math.min(1, dt * 6);
+  oriY += (orY - oriY) * Math.min(1, dt * 6);
   const sway = Math.sin(t * 0.4) * 0.035;
   globe.rotation.set(
-    clamp(curX + sway * 0.4, -MAX_TILT, MAX_TILT),
-    clamp(curY + sway, -MAX_TILT, MAX_TILT),
+    clamp(curX + oriX + sway * 0.4, -MAX_TILT, MAX_TILT),
+    clamp(curY + oriY + sway, -MAX_TILT, MAX_TILT),
     0,
   );
 
