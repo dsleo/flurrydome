@@ -30,9 +30,9 @@ Not used: RMBG models (non-commercial), larger Depth Anything V2 models (non-com
 - The placeholder picture, the wood texture and the test photos are drawn in code at runtime (canvas 2D). They are not third-party files.
 - No fonts, images or audio are bundled.
 
-## Test photos (`public/test-photos/`)
+## Test photos (`test-photos/`)
 
-Five CC0 photos from Wikimedia Commons, with each file page checked for CC0 1.0 (or public domain dedication). They are listed in `public/test-photos/SOURCES.md`. Remove this folder before production, since it adds about 10 MB to the build.
+Twelve CC0 photos from Wikimedia Commons, with each file page checked for CC0 1.0 (or public domain dedication). They are listed in `test-photos/SOURCES.md`. The folder sits outside `public/`, so it is not copied into the build, and it is git-ignored, so it is not in the repository. Keep it on your own machine for testing only.
 
 ## Parked experiment: full 3D (`experiments/triposr/`)
 

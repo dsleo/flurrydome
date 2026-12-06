@@ -34,6 +34,17 @@ Christmas first pass: evergreen background, green lacquered pedestal, and a stri
 - Drag to tilt, limited to 25° each way. A flick keeps the globe gliding for a moment.
 - On Android, shakes and button taps give a short vibration where the browser supports it.
 
+## Deploy to GitHub Pages
+
+The app is a static site, so it can run on GitHub Pages. `.github/workflows/deploy.yml` builds `dist/` and publishes it on every push to `main`.
+
+One-time setup on GitHub: push this repo, then go to Settings > Pages and set Source to "GitHub Actions". The site appears at `https://<user>.github.io/<repo>/`. Pages is served over HTTPS, which the phone motion features need.
+
+Notes:
+- The build uses relative asset paths (`vite.config.ts`), so it works under the `/<repo>/` sub-path.
+- The models download from Hugging Face on first use, so the page needs internet access the first time.
+- `test-photos/` is git-ignored and never copied into the build.
+
 ## Testing without a GPU
 
 Add `?cpu` to the URL to force the CPU (WASM) model path.
@@ -52,7 +63,7 @@ See `THIRD_PARTY.md` for code and model licenses.
 
 ## Test results
 
-Measured in the in-app browser (Apple M2, WebGPU, models cached). Times run from selecting the photo to the result. Photos are CC0 from Wikimedia Commons, listed in `public/test-photos/SOURCES.md`.
+Measured in the in-app browser (Apple M2, WebGPU, models cached). Times run from selecting the photo to the result. Photos are CC0 from Wikimedia Commons, listed in `test-photos/SOURCES.md`. That folder is git-ignored and kept out of the build.
 
 | Photo | Category | Mode chosen | Time |
 |---|---|---|---|
