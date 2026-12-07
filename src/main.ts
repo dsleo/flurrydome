@@ -22,6 +22,9 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.getElementById('app')!.appendChild(renderer.domElement);
+// Phones can drop the WebGL context under memory pressure. By default that is permanent and
+// leaves a blank globe. Allow the browser to restore it instead.
+renderer.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault(), false);
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -468,8 +471,15 @@ function applyMode(): void {
   if (!lastPhoto || !lastAnalysis) return;
   const rel = buildRelief(lastPhoto, lastAnalysis, mode);
   globe.remove(photoMesh);
+  // Free the previous photo's GPU memory: geometry, texture and material. Otherwise every
+  // new upload leaks a full-size texture until the tab runs out of memory.
   photoMesh.traverse((o) => {
-    if (o instanceof THREE.Mesh) o.geometry.dispose();
+    if (o instanceof THREE.Mesh) {
+      o.geometry.dispose();
+      const m = o.material as THREE.MeshBasicMaterial;
+      m.map?.dispose();
+      m.dispose();
+    }
   });
   photoMesh = rel.mesh;
   globe.add(photoMesh);

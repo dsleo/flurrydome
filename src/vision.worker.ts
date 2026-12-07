@@ -66,10 +66,14 @@ async function run(blob: Blob) {
   // The output name differs between exports, so take the first tensor returned.
   const out: any = await cutModel({ pixel_values });
   const alpha = (Object.values(out)[0] as any)[0]; // [1, H, W] -> [H, W] style alpha
-  const maskImg = await RawImage.fromTensor(alpha.mul(255).to('uint8')).resize(W, H);
+  const scaled = alpha.mul(255).to('uint8');
+  const maskImg = await RawImage.fromTensor(scaled).resize(W, H);
   const mc = maskImg.channels;
   const mask = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) mask[i] = maskImg.data[i * mc];
+  // Free the model tensors now. They sit in GPU or WASM memory, and nothing else reads them.
+  // Without this, each photo adds to memory until the phone's browser tab crashes.
+  for (const t of [pixel_values, ...Object.values(out), alpha, scaled]) (t as any)?.dispose?.();
 
   const d = await depthPipe(img);
   const depthImg = await (d.depth as RawImage).resize(W, H);
