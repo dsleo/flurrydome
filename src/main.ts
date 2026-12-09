@@ -58,30 +58,110 @@ const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 50);
 const globe = new THREE.Group();
 scene.add(globe);
 
-// ---- Base: tiered pedestal in evergreen lacquer, with a string of fairy lights ----
-const profile = [
-  [0, -1.52],
-  [1.1, -1.52],
-  [1.28, -1.46],
-  [1.34, -1.36],
-  [1.3, -1.22],
-  [1.18, -1.12],
-  [1.1, -1.02],
-  [0.92, -1.0],
-  [0, -1.0],
-].map(([x, y]) => new THREE.Vector2(x, y));
-const baseMesh = new THREE.Mesh(
-  new THREE.LatheGeometry(profile, 128),
-  new THREE.MeshPhysicalMaterial({
-    color: 0x1d5b3a,
-    roughness: 0.42,
-    clearcoat: 0.6,
-    clearcoatRoughness: 0.18,
-  }),
+// ---- Base: walnut plinth, gold bands, a red lacquer collar and a brass nameplate ----
+function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeatX = 1): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d')!);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, 1);
+  t.anisotropy = 4;
+  return t;
+}
+const woodTex = canvasTex(512, 128, (g) => {
+  g.fillStyle = '#4a2a17';
+  g.fillRect(0, 0, 512, 128);
+  for (let i = 0; i < 90; i++) {
+    g.strokeStyle = `rgba(${i % 2 ? '20,10,4' : '120,70,36'},${0.1 + Math.random() * 0.18})`;
+    g.lineWidth = 0.6 + Math.random() * 2;
+    const y = Math.random() * 128;
+    g.beginPath();
+    g.moveTo(0, y);
+    g.bezierCurveTo(170, y + Math.random() * 8 - 4, 340, y + Math.random() * 8 - 4, 512, y);
+    g.stroke();
+  }
+}, 3);
+// Red collar: deep lacquer with a gold diamond-and-dot band.
+const collarTex = canvasTex(256, 64, (g) => {
+  g.fillStyle = '#7d1022';
+  g.fillRect(0, 0, 256, 64);
+  g.fillStyle = '#e8c068';
+  for (let i = 0; i < 8; i++) {
+    const x = 16 + i * 32;
+    g.beginPath();
+    g.moveTo(x, 20);
+    g.lineTo(x + 8, 32);
+    g.lineTo(x, 44);
+    g.lineTo(x - 8, 32);
+    g.fill();
+    g.beginPath();
+    g.arc(x + 16, 32, 2.2, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillRect(0, 12, 256, 1.5);
+  g.fillRect(0, 51, 256, 1.5);
+}, 3);
+const wood = new THREE.MeshPhysicalMaterial({ map: woodTex, roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.15 });
+const gold = new THREE.MeshStandardMaterial({ color: 0xe0b45a, metalness: 1, roughness: 0.22, envMapIntensity: 1.8 });
+const lacquer = new THREE.MeshPhysicalMaterial({ map: collarTex, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 });
+
+function lathe(pts: number[][], mat: THREE.Material): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 128), mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+function ring(r: number, y: number, tube: number): void {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 20, 160), gold);
+  m.rotation.x = Math.PI / 2;
+  m.position.y = y;
+  m.castShadow = true;
+  scene.add(m);
+}
+// Plinth: rounded foot, then a wider moulded step.
+lathe([[0, -1.55], [1.2, -1.55], [1.33, -1.52], [1.38, -1.45], [1.38, -1.36], [1.32, -1.3], [1.26, -1.3], [1.26, -1.26], [0, -1.26]], wood);
+// Collar: curved red shoulder up to the glass.
+lathe([[1.26, -1.26], [1.24, -1.18], [1.2, -1.1], [1.12, -1.04], [0.98, -1.0], [0, -1.0]], lacquer);
+ring(1.31, -1.3, 0.035);
+ring(1.27, -1.26, 0.03);
+ring(1.0, -1.0, 0.05); // gold collar where the glass meets the base
+ring(1.1, -1.04, 0.022);
+// Brass nameplate on the front of the plinth.
+const plate = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.62, 0.17),
+  new THREE.MeshStandardMaterial({ map: plateTexture(), metalness: 0.9, roughness: 0.3, envMapIntensity: 1.4 }),
 );
-baseMesh.castShadow = true;
-baseMesh.receiveShadow = true;
-scene.add(baseMesh);
+plate.position.set(0, -1.41, 1.395);
+plate.rotation.x = -0.08;
+scene.add(plate);
+function plateTexture(): THREE.CanvasTexture {
+  const draw = (g: CanvasRenderingContext2D) => {
+    const grd = g.createLinearGradient(0, 0, 0, 96);
+    grd.addColorStop(0, '#f3d98a');
+    grd.addColorStop(1, '#b98a35');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 360, 96);
+    g.strokeStyle = '#6b4a14';
+    g.lineWidth = 3;
+    g.strokeRect(5, 5, 350, 86);
+    g.fillStyle = '#4b300c';
+    g.font = "700 54px 'Mountains of Christmas', serif";
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(STRINGS.title, 180, 52);
+  };
+  const t = canvasTex(360, 96, draw);
+  // The font may not be ready on first draw: paint again once it is.
+  void document.fonts.load("700 54px 'Mountains of Christmas'").then(() => {
+    draw((t.image as HTMLCanvasElement).getContext('2d')!);
+    t.needsUpdate = true;
+  });
+  return t;
+}
 
 // Fairy lights: small glowing bulbs around the top rim of the pedestal, alternating red and gold.
 const BULBS = 18;
@@ -92,7 +172,7 @@ for (let i = 0; i < BULBS; i++) {
     bulbGeo,
     new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffc54d : 0xff3b3b }),
   );
-  bulb.position.set(Math.cos(a) * 1.12, -1.03, Math.sin(a) * 1.12);
+  bulb.position.set(Math.cos(a) * 1.13, -1.06, Math.sin(a) * 1.13);
   scene.add(bulb);
 }
 
@@ -568,6 +648,7 @@ let cap: { c: HTMLCanvasElement; frames: ImageData[]; last: number; id: number }
 
 function startClip(): void {
   clip = null;
+  shareBtn.hidden = false;
   shareBtn.disabled = true;
   shareBtn.classList.add('busy');
   const w = isPhone ? 300 : 400;
@@ -633,11 +714,11 @@ function resize(): void {
   renderer.setSize(w, h);
   const aspect = w / h;
   camera.aspect = aspect;
-  // Keep the whole globe in view on narrow screens: visible half-width >= 1.32 and half-height >= 1.85.
+  // Keep the whole globe in view on narrow screens: visible half-width >= 1.45 and half-height >= 1.85.
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  const dist = Math.max(1.32 / (tanHalf * aspect), 1.85 / tanHalf);
+  const dist = Math.max(1.45 / (tanHalf * aspect), 1.85 / tanHalf);
   camera.position.set(0, 0.4, dist);
-  camera.lookAt(0, -0.2, 0);
+  camera.lookAt(0, -0.5, 0);
   camera.updateProjectionMatrix();
   const drawH = renderer.domElement.height;
   snow.setPixelScale(drawH / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))));
