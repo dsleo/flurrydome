@@ -439,7 +439,7 @@ let mode: Mode = 'figure';
 
 async function decodeToCanvas(file: File): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); // honours EXIF rotation
-  const s = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const s = Math.min(1, (isPhone ? 768 : 1024) / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * s);
   c.height = Math.round(bmp.height * s);
