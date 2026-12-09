@@ -5,6 +5,8 @@ export const STRINGS = {
   hint: 'Drag to tilt. Shake for snow.',
   shake: 'Shake',
   switchMode: 'Switch mode',
+  editLabel: 'Edit the nameplate',
+  labelPrompt: 'Text for the nameplate:',
   share: 'Share GIF',
   choosePhoto: 'Choose photo',
   gifMaking: 'Making your GIF…',

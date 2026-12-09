@@ -59,6 +59,10 @@ const globe = new THREE.Group();
 scene.add(globe);
 
 // ---- Base: walnut plinth, gold bands, a red lacquer collar and a brass nameplate ----
+// The nameplate text is the user's own, kept on this device.
+const LABEL_KEY = 'plateText';
+let plateText = localStorage.getItem(LABEL_KEY) ?? STRINGS.title;
+let plateTex: THREE.CanvasTexture;
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeatX = 1): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w;
@@ -143,29 +147,33 @@ const plate = new THREE.Mesh(
 plate.position.set(0, -1.41, 1.395);
 plate.rotation.x = -0.08;
 baseGroup.add(plate);
+function drawPlate(g: CanvasRenderingContext2D): void {
+  const grd = g.createLinearGradient(0, 0, 0, 96);
+  grd.addColorStop(0, '#f3d98a');
+  grd.addColorStop(1, '#b98a35');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 360, 96);
+  g.strokeStyle = '#6b4a14';
+  g.lineWidth = 3;
+  g.strokeRect(5, 5, 350, 86);
+  g.fillStyle = '#4b300c';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  // Shrink long text until it fits inside the frame.
+  let size = 46;
+  do g.font = `700 ${size--}px 'Mountains of Christmas', serif`;
+  while (g.measureText(plateText).width > 320 && size > 14);
+  g.fillText(plateText, 180, 52);
+}
 function plateTexture(): THREE.CanvasTexture {
-  const draw = (g: CanvasRenderingContext2D) => {
-    const grd = g.createLinearGradient(0, 0, 0, 96);
-    grd.addColorStop(0, '#f3d98a');
-    grd.addColorStop(1, '#b98a35');
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 360, 96);
-    g.strokeStyle = '#6b4a14';
-    g.lineWidth = 3;
-    g.strokeRect(5, 5, 350, 86);
-    g.fillStyle = '#4b300c';
-    g.font = "700 46px 'Mountains of Christmas', serif";
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(STRINGS.title, 180, 52);
-  };
-  const t = canvasTex(360, 96, draw);
+  plateTex = canvasTex(360, 96, drawPlate);
   // The font may not be ready on first draw: paint again once it is.
-  void document.fonts.load("700 46px 'Mountains of Christmas'").then(() => {
-    draw((t.image as HTMLCanvasElement).getContext('2d')!);
-    t.needsUpdate = true;
-  });
-  return t;
+  void document.fonts.load("700 46px 'Mountains of Christmas'").then(() => redrawPlate());
+  return plateTex;
+}
+function redrawPlate(): void {
+  drawPlate((plateTex.image as HTMLCanvasElement).getContext('2d')!);
+  plateTex.needsUpdate = true;
 }
 
 // Fairy lights: small glowing bulbs around the top rim of the pedestal, alternating red and gold.
@@ -368,10 +376,11 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const chooseBtn = $<HTMLButtonElement>('choose');
 const shakeButton = $<HTMLButtonElement>('shake');
 const shareBtn = $<HTMLButtonElement>('share');
+const labelBtn = $<HTMLButtonElement>('label');
 const fileInput = $<HTMLInputElement>('file');
 const status = $('status');
 // Icon-only buttons: the words go to aria-label and the tooltip.
-for (const [b, label] of [[chooseBtn, STRINGS.choosePhoto], [shakeButton, STRINGS.shake], [shareBtn, STRINGS.share]] as const) {
+for (const [b, label] of [[chooseBtn, STRINGS.choosePhoto], [shakeButton, STRINGS.shake], [shareBtn, STRINGS.share], [labelBtn, STRINGS.editLabel]] as const) {
   b.setAttribute('aria-label', label);
   b.title = label;
 }
@@ -407,6 +416,13 @@ shakeButton.addEventListener('click', () => {
   void enableMotion();
 });
 shareBtn.addEventListener('click', () => void shareClip());
+labelBtn.addEventListener('click', () => {
+  const t = prompt(STRINGS.labelPrompt, plateText); // ponytail: native prompt, no custom dialog
+  if (t === null) return; // cancelled
+  plateText = t.trim().slice(0, 30);
+  localStorage.setItem(LABEL_KEY, plateText);
+  redrawPlate();
+});
 
 // Snow texture for the bump map: soft crystal bumps on mid grey.
 function snowGrainTexture(): THREE.CanvasTexture {
@@ -657,6 +673,7 @@ async function enableMotion(): Promise<void> {
 // ---- Auto GIF: after each photo, shake the snow and keep ~3 s as a GIF to share ----
 const GIF_FPS = 12;
 const GIF_FRAMES = 36;
+let capBlend = 0; // 0 normal view, 1 level view used for GIF capture
 let clip: File | null = null;
 let cap: { c: HTMLCanvasElement; frames: ImageData[]; last: number; id: number } | null = null;
 
@@ -676,7 +693,7 @@ function startClip(): void {
 
 // Called right after each render, while the canvas still holds the frame.
 function captureFrame(now: number): void {
-  if (!cap || now - cap.last < 1000 / GIF_FPS) return;
+  if (!cap || capBlend < 0.95 || now - cap.last < 1000 / GIF_FPS) return; // wait until the view has levelled
   cap.last = now;
   const g = cap.c.getContext('2d', { willReadFrequently: true })!;
   g.drawImage(canvas, 0, 0, cap.c.width, cap.c.height);
@@ -786,11 +803,17 @@ function frame(): void {
   oriX += (orX - oriX) * Math.min(1, dt * 6);
   oriY += (orY - oriY) * Math.min(1, dt * 6);
   const sway = Math.sin(t * 0.4) * 0.035;
+  // While the GIF is captured, keep the globe level and the camera low, so the clip doesn't show
+  // the snow floor from above. The globe only turns gently side to side.
+  capBlend += ((cap ? 1 : 0) - capBlend) * Math.min(1, dt * 6);
+  const calm = 1 - capBlend;
   globe.rotation.set(
-    clamp(curX + oriX + sway * 0.4, -MAX_TILT, MAX_TILT),
-    clamp(curY + oriY + sway, -MAX_TILT, MAX_TILT),
+    clamp(curX + oriX + sway * 0.4, -MAX_TILT, MAX_TILT) * calm,
+    clamp(curY + oriY + sway, -MAX_TILT, MAX_TILT) * calm + capBlend * Math.sin(t * 2.2) * 0.14,
     0,
   );
+  camera.position.y = 0.4 * calm;
+  camera.lookAt(0, -0.3, 0);
 
   snow.update(dt, t);
   renderer.render(scene, camera);
