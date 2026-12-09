@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SNOW_LEVEL } from './snow';
 
 export type Mode = 'figure' | 'diorama';
 
@@ -204,27 +205,28 @@ export function buildRelief(photo: HTMLCanvasElement, a: Analysis, mode: Mode): 
   let planeW: number;
   let planeH: number;
   if (mode === 'figure') {
-    planeH = 0.95;
+    planeH = 1.5;
     planeW = planeH * aspect;
-    if (planeW > 1.0) {
-      planeW = 1.0;
-      planeH = 1.0 / aspect;
+    if (planeW > 1.5) {
+      planeW = 1.5;
+      planeH = 1.5 / aspect;
     }
   } else {
-    const L = 1.1;
+    const L = 1.6;
     planeW = aspect >= 1 ? L : L * aspect;
     planeH = aspect >= 1 ? L / aspect : L;
   }
-  const yc = mode === 'figure' ? -0.5 + planeH / 2 : 0; // figure stands on the snow pile
+  const yc = mode === 'figure' ? SNOW_LEVEL + 0.03 + planeH / 2 : 0.1; // figure stands on the snow pile
 
   // Relief: at most 25% of the subject's width. Keep the corners inside the glass (radius 0.9).
-  let amp = 0.25 * planeW;
+  let amp = Math.min(0.25 * planeW, 0.35);
   const halfW = planeW / 2;
   const cornerR2 = Math.max(
     halfW ** 2 + (yc + planeH / 2) ** 2,
     halfW ** 2 + (yc - planeH / 2) ** 2,
   );
-  amp = Math.min(amp, 2 * Math.sqrt(Math.max(0.0001, 0.81 - cornerR2)));
+  // Only the diorama's rectangle has to stay inside the glass. The figure is cut out, so its corners are empty.
+  if (mode !== 'figure') amp = Math.min(amp, 2 * Math.sqrt(Math.max(0.0001, 0.81 - cornerR2)));
 
   // Positions and UVs.
   const pos = new Float32Array(S * S * 3);

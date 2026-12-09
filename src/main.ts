@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Snow, snowTop } from './snow';
+import { Snow, snowTop, SNOW_LEVEL, SNOW_R } from './snow';
 import { STRINGS } from './strings';
 import { buildRelief, type Analysis, type Mode } from './relief';
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
@@ -108,11 +108,16 @@ const wood = new THREE.MeshPhysicalMaterial({ map: woodTex, roughness: 0.38, cle
 const gold = new THREE.MeshStandardMaterial({ color: 0xe0b45a, metalness: 1, roughness: 0.22, envMapIntensity: 1.8 });
 const lacquer = new THREE.MeshPhysicalMaterial({ map: collarTex, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 });
 
+// The base is a little narrower than it was, so the camera can come closer to the glass.
+const baseGroup = new THREE.Group();
+baseGroup.scale.set(0.84, 1, 0.84);
+scene.add(baseGroup);
+
 function lathe(pts: number[][], mat: THREE.Material): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 128), mat);
   m.castShadow = true;
   m.receiveShadow = true;
-  scene.add(m);
+  baseGroup.add(m);
   return m;
 }
 function ring(r: number, y: number, tube: number): void {
@@ -120,7 +125,7 @@ function ring(r: number, y: number, tube: number): void {
   m.rotation.x = Math.PI / 2;
   m.position.y = y;
   m.castShadow = true;
-  scene.add(m);
+  baseGroup.add(m);
 }
 // Plinth: rounded foot, then a wider moulded step.
 lathe([[0, -1.55], [1.2, -1.55], [1.33, -1.52], [1.38, -1.45], [1.38, -1.36], [1.32, -1.3], [1.26, -1.3], [1.26, -1.26], [0, -1.26]], wood);
@@ -137,7 +142,7 @@ const plate = new THREE.Mesh(
 );
 plate.position.set(0, -1.41, 1.395);
 plate.rotation.x = -0.08;
-scene.add(plate);
+baseGroup.add(plate);
 function plateTexture(): THREE.CanvasTexture {
   const draw = (g: CanvasRenderingContext2D) => {
     const grd = g.createLinearGradient(0, 0, 0, 96);
@@ -173,7 +178,7 @@ for (let i = 0; i < BULBS; i++) {
     new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffc54d : 0xff3b3b }),
   );
   bulb.position.set(Math.cos(a) * 1.13, -1.06, Math.sin(a) * 1.13);
-  scene.add(bulb);
+  baseGroup.add(bulb);
 }
 
 // Soft floor that only shows the base's shadow.
@@ -189,14 +194,14 @@ scene.add(floor);
 // ---- Snow pile on the glass floor ----
 // Drifts: soft waves that fade out at the rim so the snow meets the glass.
 function moundHeight(x: number, z: number): number {
-  const rim = 1 - Math.min(1, (Math.hypot(x, z) / 0.8) ** 4);
+  const rim = 1 - Math.min(1, (Math.hypot(x, z) / SNOW_R) ** 4);
   const drift =
     0.02 * Math.sin(x * 7 + 0.7) * Math.cos(z * 9) +
     0.01 * Math.sin(x * 19 + z * 14) +
     0.004 * Math.sin(x * 41 - z * 37);
   return snowTop(x, z) + drift * rim;
 }
-const moundGeo = new THREE.CircleGeometry(0.8, 256);
+const moundGeo = new THREE.CircleGeometry(SNOW_R, 256);
 moundGeo.rotateX(-Math.PI / 2);
 const mp = moundGeo.attributes.position;
 for (let i = 0; i < mp.count; i++) mp.setY(i, moundHeight(mp.getX(i), mp.getZ(i)));
@@ -216,6 +221,15 @@ const mound = new THREE.Mesh(
 );
 mound.receiveShadow = true;
 globe.add(mound);
+// Solid snow below the surface: a cap that fills the bottom of the glass, so no empty glass or
+// base shows through under the pile.
+const capTheta = Math.acos(SNOW_LEVEL / 0.995);
+const snowBody = new THREE.Mesh(
+  new THREE.SphereGeometry(0.995, 96, 24, 0, Math.PI * 2, capTheta, Math.PI - capTheta),
+  new THREE.MeshStandardMaterial({ color: 0xeaf1fb, roughness: 0.95, bumpMap: snowGrainTexture(), bumpScale: 1.2 }),
+);
+snowBody.receiveShadow = true;
+globe.add(snowBody);
 globe.add(glints(260));
 
 // ---- Photo: empty until the user picks one ----
@@ -437,7 +451,7 @@ function glints(count: number): THREE.Points {
   const pos = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
-    const r = Math.sqrt(Math.random()) * 0.7;
+    const r = Math.sqrt(Math.random()) * SNOW_R * 0.9;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     pos.set([x, moundHeight(x, z) + 0.006, z], i * 3);
@@ -714,11 +728,11 @@ function resize(): void {
   renderer.setSize(w, h);
   const aspect = w / h;
   camera.aspect = aspect;
-  // Keep the whole globe in view on narrow screens: visible half-width >= 1.12 and half-height >= 1.85.
+  // Keep the whole globe in view on narrow screens: visible half-width >= 1.0 and half-height >= 1.85.
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  const dist = Math.max(1.12 / (tanHalf * aspect), 1.85 / tanHalf);
+  const dist = Math.max(1.0 / (tanHalf * aspect), 1.85 / tanHalf);
   camera.position.set(0, 0.4, dist);
-  camera.lookAt(0, 0.1, 0);
+  camera.lookAt(0, -0.3, 0);
   camera.updateProjectionMatrix();
   const drawH = renderer.domElement.height;
   snow.setPixelScale(drawH / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))));

@@ -1,17 +1,15 @@
 import * as THREE from 'three';
 
 // Glass sphere radius and the usable inner radius for flakes (keeps a margin from the glass).
-const GLASS_R = 1;
 const FLAKE_LIMIT = 0.92;
 
-// Height of the snow surface above the glass floor at (x, z). The floor is the inside of the sphere.
+// Height of the snow surface at (x, z): a flat level across the glass with a low dome in the middle.
+// Inside the sphere, this level is at most radius sqrt(1 - SNOW_LEVEL^2) from the centre.
+export const SNOW_LEVEL = -0.5;
+export const SNOW_R = Math.sqrt(0.995 ** 2 - SNOW_LEVEL ** 2); // radius of the surface where it meets the glass
 export function snowTop(x: number, z: number): number {
-  const r2 = x * x + z * z;
-  const cap = -Math.sqrt(Math.max(0, GLASS_R * GLASS_R - r2));
-  const r = Math.sqrt(r2);
-  // Thick pile in the middle, thinning to a thin layer at the rim so it doesn't climb the glass.
-  const thickness = 0.03 + 0.2 * Math.max(0, 1 - (r / 0.8) ** 2);
-  return cap + thickness;
+  const r = Math.hypot(x, z);
+  return SNOW_LEVEL + 0.07 * Math.max(0, 1 - (r / SNOW_R) ** 2);
 }
 
 const GRAVITY = 0.06; // world units / s^2, gentle fall
