@@ -427,7 +427,7 @@ function ensureModels(): Promise<string> {
   if (!modelsReady) {
     // ?cpu forces the WASM path, for testing the fallback.
     const forceCPU = new URLSearchParams(location.search).has('cpu');
-    modelsReady = ask({ type: 'load', forceCPU }).then((m) => m.device as string);
+    modelsReady = ask({ type: 'load', forceCPU, small: isPhone }).then((m) => m.device as string);
     modelsReady.catch(() => (modelsReady = null));
   }
   return modelsReady;

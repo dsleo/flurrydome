@@ -18,6 +18,7 @@ let cutModel: any = null;
 let cutProcessor: any = null;
 let depthPipe: any = null;
 let device: 'webgpu' | 'wasm' = 'wasm';
+let cutSize = 1024; // set by the load message: 512 on phones
 
 function progressFor(label: string) {
   return (p: any) => {
@@ -35,6 +36,8 @@ async function loadAll(d: 'webgpu' | 'wasm'): Promise<void> {
     progress_callback: progressFor('cutout'),
   });
   cutProcessor = await AutoProcessor.from_pretrained(CUT_ID, { revision: CUT_REV });
+  // The cutout model runs at 1024 px by default. Phones run out of memory at that size, so they use 512.
+  cutProcessor.size = { height: cutSize, width: cutSize };
   depthPipe = await pipeline('depth-estimation', DEPTH_ID, {
     device: d,
     dtype,
@@ -98,6 +101,7 @@ ctx.onmessage = async (e) => {
   const m = e.data;
   try {
     if (m.type === 'load') {
+      cutSize = m.small ? 512 : 1024;
       await load(Boolean(m.forceCPU));
       ctx.postMessage({ type: 'ready', device });
     } else if (m.type === 'run') {
