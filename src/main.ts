@@ -426,7 +426,8 @@ let modelsReady: Promise<string> | null = null;
 function ensureModels(): Promise<string> {
   if (!modelsReady) {
     // ?cpu forces the WASM path, for testing the fallback.
-    const forceCPU = new URLSearchParams(location.search).has('cpu');
+    // Phones always use it: WebGPU memory crashes the tab on an iPhone 14.
+    const forceCPU = isPhone || new URLSearchParams(location.search).has('cpu');
     modelsReady = ask({ type: 'load', forceCPU, small: isPhone }).then((m) => m.device as string);
     modelsReady.catch(() => (modelsReady = null));
   }
