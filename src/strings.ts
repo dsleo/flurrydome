@@ -1,12 +1,14 @@
 // All user-facing text lives here so it can be translated in one place.
 export const STRINGS = {
   pageTitle: 'Flurrydome',
+  title: 'Flurrydome',
   hint: 'Drag to tilt. Shake for snow.',
   shake: 'Shake',
   switchMode: 'Switch mode',
-  record: 'Record',
+  share: 'Share GIF',
   choosePhoto: 'Choose photo',
-  recording: 'Recording…',
+  gifMaking: 'Making your GIF…',
+  gifReady: 'Your GIF is ready. Tap share.',
   modeFigure: 'Figure',
   modeDiorama: 'Diorama',
   unsupportedFile: 'Please choose a JPEG, PNG or WebP photo.',
@@ -15,11 +17,6 @@ export const STRINGS = {
   processing: 'Cutting out the subject and reading depth…',
   modelProgress: 'Downloading {label}: {pct}%',
   modelFailed: 'The models could not be loaded on this device. Try again on a laptop with Chrome or Edge.',
-  noPhotoYet: 'Choose a photo to start.',
-  deviceWebGPU: 'Using WebGPU.',
-  deviceCPU: 'Using CPU (slower).',
-  recordDone: 'Saved a 6-second clip.',
-  recordUnsupported: 'Recording is not supported in this browser.',
   sceneButton: 'Scene',
   sceneNames: { forest: 'Forest', village: 'Village', mountains: 'Mountains' },
 } as const;

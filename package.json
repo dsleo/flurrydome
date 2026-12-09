@@ -9,7 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/mountains-of-christmas": "5.3.1",
     "@huggingface/transformers": "4.3.2",
+    "gifenc": "1.0.3",
     "isosurface": "1.0.0",
     "three": "0.187.0"
   },

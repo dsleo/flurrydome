@@ -3,6 +3,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Snow, snowTop } from './snow';
 import { STRINGS } from './strings';
 import { buildRelief, type Analysis, type Mode } from './relief';
+import { GIFEncoder, quantize, applyPalette } from 'gifenc';
+import '@fontsource/mountains-of-christmas/700.css';
 import { SCENES, buildScene, disposeScene } from './scenes';
 
 const MAX_TILT = THREE.MathUtils.degToRad(25);
@@ -136,11 +138,8 @@ mound.receiveShadow = true;
 globe.add(mound);
 globe.add(glints(260));
 
-// ---- Photo (placeholder for milestone 1) ----
-let photoMesh: THREE.Object3D = new THREE.Mesh(
-  new THREE.PlaneGeometry(1.3, 1.3),
-  new THREE.MeshBasicMaterial({ map: placeholderPhoto() }),
-);
+// ---- Photo: empty until the user picks one ----
+let photoMesh: THREE.Object3D = new THREE.Group();
 globe.add(photoMesh);
 
 // ---- Snow ----
@@ -267,21 +266,21 @@ canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 
 const hint = document.getElementById('hint')!;
+document.getElementById('title')!.textContent = STRINGS.title;
 hint.textContent = STRINGS.hint;
 
 // ---- Buttons ----
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const chooseBtn = $<HTMLButtonElement>('choose');
 const shakeButton = $<HTMLButtonElement>('shake');
-const recordBtn = $<HTMLButtonElement>('record');
+const shareBtn = $<HTMLButtonElement>('share');
 const fileInput = $<HTMLInputElement>('file');
 const status = $('status');
 // Icon-only buttons: the words go to aria-label and the tooltip.
-for (const [b, label] of [[chooseBtn, STRINGS.choosePhoto], [shakeButton, STRINGS.shake], [recordBtn, STRINGS.record]] as const) {
+for (const [b, label] of [[chooseBtn, STRINGS.choosePhoto], [shakeButton, STRINGS.shake], [shareBtn, STRINGS.share]] as const) {
   b.setAttribute('aria-label', label);
   b.title = label;
 }
-status.textContent = STRINGS.noPhotoYet;
 
 // ---- Landscape behind the photo ----
 const sceneBtn = $<HTMLButtonElement>('scene');
@@ -313,7 +312,7 @@ shakeButton.addEventListener('click', () => {
   snow.shake(1.6);
   void enableMotion();
 });
-recordBtn.addEventListener('click', () => void record());
+shareBtn.addEventListener('click', () => void shareClip());
 
 // Snow texture for the bump map: soft crystal bumps on mid grey.
 function snowGrainTexture(): THREE.CanvasTexture {
@@ -476,7 +475,7 @@ async function handleFile(file: File): Promise<void> {
     lastAnalysis = { W: r.W, H: r.H, mask: r.mask, depth: r.depth, device: r.device };
     mode = 'figure'; // Figure only
     applyMode();
-    status.textContent = r.device === 'webgpu' ? STRINGS.deviceWebGPU : STRINGS.deviceCPU;
+    startClip();
   } catch (err) {
     console.error(err);
     status.textContent = STRINGS.modelFailed;
@@ -561,38 +560,70 @@ async function enableMotion(): Promise<void> {
   }
 }
 
-// ---- Record a 6-second clip ----
-let recording = false;
-function record(): void {
-  if (recording) return;
-  if (typeof MediaRecorder === 'undefined') {
-    status.textContent = STRINGS.recordUnsupported;
-    return;
+// ---- Auto GIF: after each photo, shake the snow and keep ~3 s as a GIF to share ----
+const GIF_FPS = 12;
+const GIF_FRAMES = 36;
+let clip: File | null = null;
+let cap: { c: HTMLCanvasElement; frames: ImageData[]; last: number; id: number } | null = null;
+
+function startClip(): void {
+  clip = null;
+  shareBtn.disabled = true;
+  shareBtn.classList.add('busy');
+  const w = isPhone ? 300 : 400;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = Math.round((w * canvas.height) / canvas.width);
+  cap = { c, frames: [], last: 0, id: latestUpload };
+  snow.shake(1.6);
+  status.textContent = STRINGS.gifMaking;
+}
+
+// Called right after each render, while the canvas still holds the frame.
+function captureFrame(now: number): void {
+  if (!cap || now - cap.last < 1000 / GIF_FPS) return;
+  cap.last = now;
+  const g = cap.c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(canvas, 0, 0, cap.c.width, cap.c.height);
+  cap.frames.push(g.getImageData(0, 0, cap.c.width, cap.c.height));
+  if (cap.frames.length >= GIF_FRAMES) {
+    const done = cap;
+    cap = null;
+    void encodeClip(done.frames, done.id);
   }
-  recording = true;
-  recordBtn.disabled = true;
-  recordBtn.classList.add('busy');
-  status.textContent = STRINGS.recording;
-  const mime = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm';
-  const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: mime });
-  const chunks: Blob[] = [];
-  rec.ondataavailable = (e) => {
-    if (e.data.size) chunks.push(e.data);
-  };
-  rec.onstop = () => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(chunks, { type: mime }));
-    a.download = `flurrydome.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    recording = false;
-    recordBtn.disabled = false;
-    recordBtn.classList.remove('busy');
-    status.textContent = STRINGS.recordDone;
-  };
-  rec.start();
-  snow.shake(1.2);
-  setTimeout(() => rec.stop(), 6000);
+}
+
+async function encodeClip(frames: ImageData[], id: number): Promise<void> {
+  const enc = GIFEncoder();
+  for (const f of frames) {
+    const pal = quantize(f.data, 128);
+    enc.writeFrame(applyPalette(f.data, pal), f.width, f.height, { palette: pal, delay: 1000 / GIF_FPS });
+    await new Promise((r) => setTimeout(r)); // let the page breathe between frames
+  }
+  enc.finish();
+  if (id !== latestUpload) return; // a newer photo started its own clip
+  clip = new File([enc.bytes()], 'flurrydome.gif', { type: 'image/gif' });
+  shareBtn.disabled = false;
+  shareBtn.classList.remove('busy');
+  status.textContent = STRINGS.gifReady;
+}
+
+async function shareClip(): Promise<void> {
+  if (!clip) return;
+  try {
+    if (navigator.canShare?.({ files: [clip] })) {
+      await navigator.share({ files: [clip] });
+      return;
+    }
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') return; // the user closed the share sheet
+  }
+  // No share sheet (desktop): download the file.
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(clip);
+  a.download = clip.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
 // ---- Sizing ----
@@ -602,8 +633,9 @@ function resize(): void {
   renderer.setSize(w, h);
   const aspect = w / h;
   camera.aspect = aspect;
-  // Keep the whole globe in view on narrow screens: visible half-width >= 1.35.
-  const dist = Math.max(6, 1.35 / (Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * aspect));
+  // Keep the whole globe in view on narrow screens: visible half-width >= 1.32 and half-height >= 1.85.
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  const dist = Math.max(1.32 / (tanHalf * aspect), 1.85 / tanHalf);
   camera.position.set(0, 0.4, dist);
   camera.lookAt(0, -0.2, 0);
   camera.updateProjectionMatrix();
@@ -663,6 +695,7 @@ function frame(): void {
 
   snow.update(dt, t);
   renderer.render(scene, camera);
+  captureFrame(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -678,39 +711,3 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 
-function placeholderPhoto(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
-  const g = c.getContext('2d')!;
-  const sky = g.createLinearGradient(0, 0, 0, 512);
-  sky.addColorStop(0, '#5b8fd0');
-  sky.addColorStop(1, '#f2c48d');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, 512, 512);
-  g.fillStyle = '#ffe9a8';
-  g.beginPath();
-  g.arc(360, 130, 46, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = '#6d7f8f';
-  g.beginPath();
-  g.moveTo(0, 330);
-  g.lineTo(150, 190);
-  g.lineTo(290, 330);
-  g.lineTo(380, 250);
-  g.lineTo(512, 340);
-  g.lineTo(512, 512);
-  g.lineTo(0, 512);
-  g.fill();
-  g.fillStyle = '#f4f7fb';
-  g.beginPath();
-  g.moveTo(150, 190);
-  g.lineTo(120, 230);
-  g.lineTo(180, 230);
-  g.fill();
-  g.fillStyle = '#2e4a3a';
-  g.fillRect(0, 370, 512, 142);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}

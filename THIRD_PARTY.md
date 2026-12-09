@@ -8,6 +8,8 @@ Every runtime and build dependency, and the models, with licenses. Versions are 
 |---|---|---|---|
 | three | 0.187.0 | 3D rendering, incl. `examples/jsm/environments/RoomEnvironment.js` | MIT |
 | @huggingface/transformers | 4.3.2 | In-browser model inference (Web Worker) | Apache-2.0 |
+| gifenc | 1.0.3 | Encodes the shareable GIF | MIT |
+| @fontsource/mountains-of-christmas | 5.3.1 | Title font (bundled) | OFL-1.1 |
 | @types/three | 0.187.0 | TypeScript types (dev) | MIT |
 | vite | 8.4.1 | Dev server and bundler (dev) | MIT |
 | typescript | 5.9.3 | Type checking (dev) | Apache-2.0 |
@@ -27,7 +29,7 @@ Not used: RMBG models (non-commercial), larger Depth Anything V2 models (non-com
 
 ## Assets
 
-- The placeholder picture, the wood texture and the test photos are drawn in code at runtime (canvas 2D). They are not third-party files.
+- The wood texture and the test photos are drawn in code at runtime (canvas 2D). They are not third-party files.
 - No fonts, images or audio are bundled.
 
 ## Test photos (`test-photos/`)
