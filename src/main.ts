@@ -147,6 +147,11 @@ const plate = new THREE.Mesh(
 plate.position.set(0, -1.41, 1.395);
 plate.rotation.x = -0.08;
 baseGroup.add(plate);
+// Invisible, larger than the plate, so a finger can hit it easily.
+const plateHit = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.4), new THREE.MeshBasicMaterial({ visible: false }));
+plateHit.position.copy(plate.position);
+plateHit.position.z += 0.02;
+baseGroup.add(plateHit);
 function drawPlate(g: CanvasRenderingContext2D): void {
   const grd = g.createLinearGradient(0, 0, 0, 96);
   grd.addColorStop(0, '#f3d98a');
@@ -330,7 +335,13 @@ let lastFlick = 0;
 
 const canvas = renderer.domElement;
 canvas.style.touchAction = 'none';
+let downX = 0;
+let downY = 0;
+let downT = 0;
 canvas.addEventListener('pointerdown', (e) => {
+  downX = e.clientX;
+  downY = e.clientY;
+  downT = performance.now();
   dragging = true;
   lastX = e.clientX;
   lastY = e.clientY;
@@ -364,7 +375,22 @@ const endDrag = () => {
     velY = 0;
   }
 };
-canvas.addEventListener('pointerup', endDrag);
+// A short tap on the nameplate lets the user type their own text.
+const raycaster = new THREE.Raycaster();
+function editPlate(): void {
+  const t = prompt(STRINGS.labelPrompt, plateText); // ponytail: native prompt, no custom dialog
+  if (t === null) return; // cancelled
+  plateText = t.trim().slice(0, 30);
+  localStorage.setItem(LABEL_KEY, plateText);
+  redrawPlate();
+}
+canvas.addEventListener('pointerup', (e) => {
+  endDrag();
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 8 || performance.now() - downT > 500) return;
+  const r = canvas.getBoundingClientRect();
+  raycaster.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  if (raycaster.intersectObject(plateHit).length) editPlate();
+});
 canvas.addEventListener('pointercancel', endDrag);
 
 const hint = document.getElementById('hint')!;
@@ -376,11 +402,10 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const chooseBtn = $<HTMLButtonElement>('choose');
 const shakeButton = $<HTMLButtonElement>('shake');
 const shareBtn = $<HTMLButtonElement>('share');
-const labelBtn = $<HTMLButtonElement>('label');
 const fileInput = $<HTMLInputElement>('file');
 const status = $('status');
 // Icon-only buttons: the words go to aria-label and the tooltip.
-for (const [b, label] of [[chooseBtn, STRINGS.choosePhoto], [shakeButton, STRINGS.shake], [shareBtn, STRINGS.share], [labelBtn, STRINGS.editLabel]] as const) {
+for (const [b, label] of [[chooseBtn, STRINGS.choosePhoto], [shakeButton, STRINGS.shake], [shareBtn, STRINGS.share]] as const) {
   b.setAttribute('aria-label', label);
   b.title = label;
 }
@@ -416,13 +441,7 @@ shakeButton.addEventListener('click', () => {
   void enableMotion();
 });
 shareBtn.addEventListener('click', () => void shareClip());
-labelBtn.addEventListener('click', () => {
-  const t = prompt(STRINGS.labelPrompt, plateText); // ponytail: native prompt, no custom dialog
-  if (t === null) return; // cancelled
-  plateText = t.trim().slice(0, 30);
-  localStorage.setItem(LABEL_KEY, plateText);
-  redrawPlate();
-});
+
 
 // Snow texture for the bump map: soft crystal bumps on mid grey.
 function snowGrainTexture(): THREE.CanvasTexture {
