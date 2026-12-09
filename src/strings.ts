@@ -1,7 +1,7 @@
 // All user-facing text lives here so it can be translated in one place.
 export const STRINGS = {
-  pageTitle: 'Flurrydome',
-  title: 'Flurrydome',
+  pageTitle: 'Boule à Neige',
+  title: 'Boule à Neige',
   hint: 'Drag to tilt. Shake for snow.',
   shake: 'Shake',
   switchMode: 'Switch mode',

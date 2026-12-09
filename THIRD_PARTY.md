@@ -29,6 +29,7 @@ Not used: RMBG models (non-commercial), larger Depth Anything V2 models (non-com
 
 ## Assets
 
+- Globe backdrops in `public/backdrops/` are CC0 photos from Wikimedia Commons, resized: `forest.jpg` "Snowy cabin in the woods (Unsplash)", `village.jpg` "A cabin among the snowy forest (Unsplash)" and `mountains.jpg` "Snow-capped mountain range" (cropped). No attribution is required.
 - The wood texture and the test photos are drawn in code at runtime (canvas 2D). They are not third-party files.
 - No fonts, images or audio are bundled.
 

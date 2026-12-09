@@ -149,14 +149,14 @@ function plateTexture(): THREE.CanvasTexture {
     g.lineWidth = 3;
     g.strokeRect(5, 5, 350, 86);
     g.fillStyle = '#4b300c';
-    g.font = "700 54px 'Mountains of Christmas', serif";
+    g.font = "700 46px 'Mountains of Christmas', serif";
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(STRINGS.title, 180, 52);
   };
   const t = canvasTex(360, 96, draw);
   // The font may not be ready on first draw: paint again once it is.
-  void document.fonts.load("700 54px 'Mountains of Christmas'").then(() => {
+  void document.fonts.load("700 46px 'Mountains of Christmas'").then(() => {
     draw((t.image as HTMLCanvasElement).getContext('2d')!);
     t.needsUpdate = true;
   });
@@ -714,11 +714,11 @@ function resize(): void {
   renderer.setSize(w, h);
   const aspect = w / h;
   camera.aspect = aspect;
-  // Keep the whole globe in view on narrow screens: visible half-width >= 1.45 and half-height >= 1.85.
+  // Keep the whole globe in view on narrow screens: visible half-width >= 1.12 and half-height >= 1.85.
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  const dist = Math.max(1.45 / (tanHalf * aspect), 1.85 / tanHalf);
+  const dist = Math.max(1.12 / (tanHalf * aspect), 1.85 / tanHalf);
   camera.position.set(0, 0.4, dist);
-  camera.lookAt(0, -0.5, 0);
+  camera.lookAt(0, 0.1, 0);
   camera.updateProjectionMatrix();
   const drawH = renderer.domElement.height;
   snow.setPixelScale(drawH / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))));
