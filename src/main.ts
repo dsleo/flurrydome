@@ -723,9 +723,12 @@ async function shareClip(): Promise<void> {
 
 // ---- Sizing ----
 function resize(): void {
-  const w = innerWidth;
-  const h = innerHeight;
-  renderer.setSize(w, h);
+  // Size from the page element, not innerHeight: on iPhone Safari innerHeight changes as the
+  // toolbar shows and hides, which left the canvas short and the globe sitting too high.
+  const app = document.getElementById('app')!;
+  const w = app.clientWidth;
+  const h = app.clientHeight;
+  renderer.setSize(w, h, false); // CSS sets the canvas to 100% of the page element
   const aspect = w / h;
   camera.aspect = aspect;
   // Keep the whole globe in view on narrow screens: visible half-width >= 1.0 and half-height >= 1.85.
@@ -738,6 +741,7 @@ function resize(): void {
   snow.setPixelScale(drawH / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2))));
 }
 window.addEventListener('resize', resize);
+window.visualViewport?.addEventListener('resize', resize);
 resize();
 
 // ---- Loop ----
