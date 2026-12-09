@@ -378,18 +378,33 @@ function glints(count: number): THREE.Points {
 }
 
 // ---- Photo pipeline ----
-const worker = new Worker(new URL('./vision.worker.ts', import.meta.url), { type: 'module' });
+let worker: Worker;
 let waiter: ((m: any) => void) | null = null;
-worker.onmessage = (e) => {
-  const m = e.data;
-  if (m.type === 'progress') {
-    status.textContent = STRINGS.modelProgress.replace('{label}', m.label).replace('{pct}', String(m.pct));
-    return;
-  }
-  const w = waiter;
-  waiter = null;
-  w?.(m);
-};
+function startWorker(): void {
+  worker = new Worker(new URL('./vision.worker.ts', import.meta.url), { type: 'module' });
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === 'progress') {
+      status.textContent = STRINGS.modelProgress.replace('{label}', m.label).replace('{pct}', String(m.pct));
+      return;
+    }
+    const w = waiter;
+    waiter = null;
+    w?.(m);
+  };
+  // If the worker dies (for example, out of memory), fail the pending request and start a fresh
+  // worker, so the next photo can try again instead of waiting forever.
+  worker.onerror = (e) => {
+    console.error('Vision worker crashed', e);
+    worker.terminate();
+    const w = waiter;
+    waiter = null;
+    w?.({ type: 'error', message: 'worker crashed' });
+    modelsReady = null;
+    startWorker();
+  };
+}
+startWorker();
 
 // The worker answers one request at a time and the waiter is a single slot, so requests run
 // strictly in order. Without this, a second upload overwrote the first one's waiter and the

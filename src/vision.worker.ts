@@ -44,14 +44,24 @@ async function loadAll(d: 'webgpu' | 'wasm'): Promise<void> {
   device = d;
 }
 
+// If the WebGPU load fails part-way, the models it did load stay in memory. Free them before the
+// CPU load, otherwise both sets sit in memory at once, which is what crashes phones.
+async function unloadAll(): Promise<void> {
+  for (const m of [cutModel, depthPipe]) await m?.dispose?.();
+  cutModel = null;
+  cutProcessor = null;
+  depthPipe = null;
+}
+
 async function load(forceCPU: boolean): Promise<void> {
   const hasGPU = 'gpu' in navigator;
   if (hasGPU && !forceCPU) {
     try {
       await loadAll('webgpu');
       return;
-    } catch {
-      // fall through to CPU
+    } catch (err) {
+      console.warn('WebGPU load failed, falling back to CPU', err);
+      await unloadAll();
     }
   }
   await loadAll('wasm');
